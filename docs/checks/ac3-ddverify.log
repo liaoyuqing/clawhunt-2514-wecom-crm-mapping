@@ -1,6 +1,6 @@
-postgres_driver=psycopg3 dsn=host=<redacted> port=<redacted> user=<redacted> dbname=postgres
+postgres_driver=psycopg3 dsn=host=<redacted> port=<redacted> user=<redacted> dbname=postgres origin=file:.env
 available=True
-schema=wc_verify_3fabe104e1
+schema=wc_verify_810da0aedf
 statements_parsed=22
 ddl_executes ok=True
 columns_ok=True count=17

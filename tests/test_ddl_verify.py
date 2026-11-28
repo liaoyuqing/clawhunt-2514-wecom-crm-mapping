@@ -16,7 +16,7 @@ from mapping import ddl_verify
 
 needs_pg = pytest.mark.skipif(
     not ddl_verify.available(),
-    reason="no PostgreSQL server on " + ddl_verify.dsn() + " (set WC_PG_DSN to run these)",
+    reason=ddl_verify.skip_reason(),
 )
 
 

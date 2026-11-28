@@ -1,12 +1,15 @@
-"""Produce the machine-readable evidence logs under docs/checks/ and the case table."""
+"""Produce the machine-readable evidence logs under docs/checks/ and the case table.
 
-import json, pathlib, sys
+Run from anywhere: every path is resolved from this file, so a clean clone
+regenerates the same logs without editing anything.
+"""
 
-sys.path.insert(0, r"E:/AI接单/Clawhunt/delivery/work/2514")
+import pathlib, sys
+
+root = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(root))
 
 from mapping import cases as C, doccheck as D, ddl_verify as V
-
-root = pathlib.Path(r"E:/AI接单/Clawhunt/delivery/work/2514")
 checks = root / "docs" / "checks"
 checks.mkdir(parents=True, exist_ok=True)
 

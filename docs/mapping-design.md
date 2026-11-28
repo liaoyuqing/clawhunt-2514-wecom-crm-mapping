@@ -21,7 +21,7 @@
 | 断言 | 落在哪 | 怎么验 |
 | --- | --- | --- |
 | 只有 unionid 精确命中能产出 `confirmed` | `mapping/rules.py` 的 `MatchResult.__post_init__` 与 `match()` 的 L1 分支 | `tests/test_no_auto_merge.py` 参数化 10 组输入，断言 L2/L3 命中一律返回 `suggested`/`conflict` |
-| 没有人工确认不得落 `confirmed` | `mapping/status.py` 的 `transition()` | 迁移矩阵 55 组全枚举，断言目标 `confirmed` 且无人工依据时一律抛 `IllegalTransition` |
+| 没有人工确认不得落 `confirmed` | `mapping/status.py` 的 `transition()` | 迁移矩阵 25 组（5×5）全枚举，断言目标 `confirmed` 且无人工依据时一律抛 `IllegalTransition` |
 | 库层不接受无 CRM 指向的 `confirmed` | `ck_wecom_confirmed_requires_crm` | 真 PostgreSQL 16 上执行 DDL 后插入该行，断言被 SQLSTATE `23514` 拒绝（`docs/checks/ac3-ddverify.log`） |
 
 ## 1 表结构草案
@@ -186,3 +186,55 @@ ignored    ──重新触发匹配────▶ suggested
 | 企微回调验签 | 未实现 | 依赖企微服务端配置（`token`/`encodingAESKey`），属部署期工作 |
 | 真实数据规模下的相似度性能 | 未测 | 只有虚构数据；L3 是全表最贵的一步，正式实现时需先按 `org_id` + 企业名首字过滤再算 |
 | `pgvector` 语义匹配 | 未采用 | 需求给的第三级是「企业名 + 姓名相似度」，向量匹配属二期增强 |
+
+## 9 配置与凭证的读取方式
+
+需求的技术约定有一句硬要求：「配置与密钥只从环境变量读取」。本仓库按这句话落地，而不是在文档里给一条命令让读者把连接串敲进终端——那会把地址与口令留在 shell 历史里。
+
+### 9.1 唯一的配置入口
+
+`mapping/envfile.py` 是全部运行期配置的入口，规则只有三条，顺序固定：
+
+| 优先级 | 来源 | 说明 |
+| --- | --- | --- |
+| 1 | 进程环境变量 `WC_PG_DSN` | 最高优先，非空即用，不再看文件 |
+| 2 | `WC_PG_ENV_FILE` 指向的文件 | 显式指定的文件；文件不存在则报错，不静默降级 |
+| 3 | 仓库根的 `.env` | 存在才读，不存在就当作未配置；该文件在 `.gitignore` 里 |
+
+解析只做 `KEY=VALUE` 的最小子集：空行、`#` 注释、可选 `export` 前缀、单双引号包裹的值；**只返回 `ALLOWED_KEYS` 里的键**，所以一个文件无法把无关配置夹带进测试。环境变量永远不会被文件内容覆盖，解析结果也不会写回进程环境。
+
+```python
+def get(key):
+    if key not in ALLOWED_KEYS:
+        raise KeyError(key + " is not an allowed configuration key")
+    from_env = os.environ.get(key, "")
+    if from_env.strip():
+        return from_env.strip(), "environment"        # 环境变量优先
+    path, required = candidate_env_file()              # WC_PG_ENV_FILE 或 .env
+    if path.exists() and path.is_file():
+        value = parse_env_file(path).get(key, "")
+        if value:
+            return value, "file:" + path.name          # 来源随值一起返回
+    if required:
+        raise FileNotFoundError("WC_PG_ENV_FILE points at " + str(path) + " which does not exist")
+    return "", "unset"                                 # 未配置：测试可见地跳过
+```
+
+`ddl_verify.dsn()` 只调这一个函数，没有命令行参数入口——参数越少，可绕过的面越小：
+
+```python
+def dsn():
+    return envfile.get("WC_PG_DSN")[0] or DEFAULT_DSN   # DEFAULT_DSN 恒为空串
+```
+
+### 9.2 连接串在任何输出里都被掩码
+
+`redacted_dsn()` 走**白名单**：只保留 `dbname`，其余键一律替换成 `<redacted>`。黑名单的失败模式是「libpq 以后新增一个关键字，它就漏了」，白名单不会。
+
+- 证据日志首行：`postgres_driver=psycopg3 dsn=host=<redacted> port=<redacted> user=<redacted> dbname=postgres origin=file:.env`
+- 跳过原因：`result=SKIPPED` 那行只说「没配」还是「配了但服务器没应答」，不回显任何地址；`tests/test_ddl_verify.py` 里 skip 的 reason 也走同一个函数，异常与断言消息因此不会带出连接串。
+- `docs/checks/*.log` 是要提交给买方的文件，`tests/test_env_config.py` 对它全文扫 `postgresql://` 与 `secret=`，命中即失败。
+
+### 9.3 未配置时的行为
+
+不连任何地址、不猜默认值：`available()` 返回 False，7 条 DDL 测试以 `skip_reason()` 的原文 skip。仓库里没有可用的连接串兜底，这既是安全要求，也是「不伪装通过」的证据完整性要求。

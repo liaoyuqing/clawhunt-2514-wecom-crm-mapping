@@ -33,7 +33,7 @@ mapping/
 cases/
   mapping_cases.json            20 条用例（机器可读，AC2 直接断言）
   cases_table.md                同一份用例的表格视图（人读）
-tests/                          73 条测试
+tests/                          81 条测试（含 8 条配置与日志掩码的回归测试）
 tools/
   run_checks.py                 重新生成 docs/checks/ 下全部日志与 cases_table.md
 ```
@@ -43,17 +43,17 @@ tools/
 | 依赖 | 版本 | 必需？ |
 | --- | --- | --- |
 | Python | 3.11 或更高 | 是 |
-| pytest | 9.x | 是（跑测试） |
+| pytest | 8.3.4 | 是（跑测试） |
 | PostgreSQL | 16.x | 只有 DDL 那 7 条测试需要；没有服务器时它们 skip 并写明原因 |
 | psycopg | 3.2.x | 同上 |
 
-不需要 Redis、不需要 node、不需要任何第三方云服务，也不需要任何密钥；没有环境变量是必填的。
+不需要 Redis、不需要 node、不需要任何第三方云服务。**配置只从环境变量读取**：`mapping/envfile.py` 是唯一的配置入口，先读进程环境变量，没有再读仓库根一个被 git 忽略的 `.env`，两者都没有就明确报错说明怎么配——不接受命令行参数传连接串，因为它会留在命令历史里。
 
 ```
 python -m pip install -r requirements.txt
 ```
 
-预期输出末行：`Successfully installed psycopg-3.2.3 pytest-9.2.0`（已装过则为 `Requirement already satisfied`）。
+预期输出末行：`Successfully installed psycopg-3.2.3 pytest-8.3.4`（已装过则为 `Requirement already satisfied`）。
 
 ## 4 跑测试
 
@@ -66,25 +66,34 @@ python -m pytest tests -q
 预期输出：
 
 ```
-66 passed, 7 skipped in 0.31s
+74 passed, 7 skipped in 0.30s
 ```
 
-### 4.2 带数据库（全部 73 条）
+### 4.2 带数据库（全部 81 条）
 
-起一个一次性 PostgreSQL 16（端口自选，不要占用已有实例），然后：
+起一个一次性 PostgreSQL 16（端口自选，不要占用已有实例），把地址交给测试。两条路，都不写进命令历史：
+
+**第一条（推荐）：环境变量**，在运行测试的进程环境里设 `WC_PG_DSN`，不落任何文件。
+
+**第二条：仓库根的 `.env`**，已被 `.gitignore` 排除。格式与 `.env.example` 相同：
 
 ```
-export WC_PG_DSN="host=<本机> port=<端口> user=<用户> dbname=<库>"
+cp .env.example .env      # 然后把 host/port/user/dbname 换成自己的
+```
+
+`.env` 由 `mapping/envfile.py` 解析（只认 `WC_PG_DSN` 一个键、支持 `#` 注释与引号、拒绝把内容写回进程环境）。配好后直接跑：
+
+```
 python -m pytest tests -q
 ```
 
-Windows PowerShell 用 `$env:WC_PG_DSN="..."`。预期输出：
+预期输出：
 
 ```
-73 passed in 1.14s
+81 passed in 0.83s
 ```
 
-`WC_PG_DSN` 不设时，`mapping.ddl_verify.available()` 返回 False，那 7 条测试以明确理由 skip，不会伪装成通过。
+两者都没配时，`mapping.ddl_verify.available()` 返回 False，那 7 条测试以明确理由 skip 而不是伪装通过，日志里那行 `result=SKIPPED` 会写清楚是「没配」还是「配了但服务器没应答」。**日志与断言消息里的连接串一律掩码**（`host=<redacted>`，只留 `dbname`），`tests/test_env_config.py` 里有一条测试对 `docs/checks/*.log` 全文扫 `postgresql://` 与 `secret=`，命中即失败。
 
 ### 4.3 重新生成证据日志
 

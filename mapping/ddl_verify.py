@@ -13,16 +13,18 @@ pretending the constraints were checked.
 from __future__ import annotations
 
 import io
-import os
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
+from . import envfile
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DDL_PATH = REPO_ROOT / "docs" / "ddl" / "wecom_external_contact.sql"
 
-#: The cluster address is deliberately not baked in: the tests have to skip
-#: visibly when a reviewer has no server, not silently connect to something.
+#: The cluster address is never committed: it is read from the environment, or
+#: from a local .env that git ignores. Without one, a reviewer sees a visible
+#: skip instead of a silent connection to something they did not configure.
 DEFAULT_DSN = ""
 
 EXPECTED_COLUMNS = [
@@ -40,18 +42,30 @@ EXPECTED_INDEXES = [
 
 
 def dsn():
-    return os.environ.get("WC_PG_DSN", DEFAULT_DSN)
+    """The connection string: environment first, then a local env file."""
+    return envfile.get("WC_PG_DSN")[0] or DEFAULT_DSN
+
+
+def dsn_origin():
+    """Where the connection string came from: environment / file:<name> / unset."""
+    return envfile.get("WC_PG_DSN")[1]
+
+
+def _driver_installed():
+    try:
+        import psycopg  # noqa: F401
+    except ImportError:
+        return False
+    return True
 
 
 def available():
-    """True when WC_PG_DSN is set and a PostgreSQL server answers on it."""
-    if not dsn():
+    """True when a connection string is configured and a server answers on it."""
+    if not dsn() or not _driver_installed():
         return False
     try:
         import psycopg
-    except ImportError:
-        return False
-    try:
+
         with psycopg.connect(dsn(), connect_timeout=5) as conn:
             with conn.cursor() as cur:
                 cur.execute("select 1")
@@ -197,6 +211,7 @@ def verify(path=None):
     """
     report = {
         "available": available(),
+        "dsn_origin": dsn_origin(),
         "ddl_ok": False,
         "columns_ok": False,
         "indexes_ok": False,
@@ -347,25 +362,42 @@ def verify(path=None):
     return report
 
 
+def skip_reason():
+    """Why the DDL assertions did not run, in words the log can print verbatim.
+
+    Never contains the connection string itself: an unset or broken
+    configuration must not leak more than the name of the variable to set.
+    """
+    origin = dsn_origin()
+    if origin == "unset":
+        return ("no database configured - set the WC_PG_DSN environment variable, or put"
+                " WC_PG_DSN in a .env file next to this repository (.env is git-ignored)")
+    if not _driver_installed():
+        return "psycopg is not installed - run: pip install -r requirements.txt"
+    return "the configured server did not answer - check the WC_PG_DSN value in " + origin
+
+
 def redacted_dsn():
-    """The DSN with host, port and user masked: logs must not carry addresses."""
+    """The connection string with everything but the database name masked.
+
+    Whitelist rather than blacklist: a keyword libpq adds later cannot leak by
+    being unknown to this function, which is the failure mode a blacklist has.
+    """
     parts = []
     for chunk in dsn().split():
         key = chunk.split("=", 1)[0]
-        if key in ("host", "port", "user", "password"):
-            parts.append(key + "=<redacted>")
-        else:
-            parts.append(chunk)
+        parts.append(chunk if key == "dbname" else key + "=<redacted>")
     return " ".join(parts)
 
 
 def render(report):
     """One line per assertion: the exact text written to docs/checks/*.log."""
     out = io.StringIO()
-    out.write("postgres_driver=psycopg3 dsn=" + redacted_dsn() + "\n")
+    out.write("postgres_driver=psycopg3 dsn=" + redacted_dsn()
+              + " origin=" + str(report.get("dsn_origin", "unset")) + "\n")
     out.write("available=" + str(report["available"]) + "\n")
     if not report["available"]:
-        out.write("result=SKIPPED no server answered on the configured DSN\n")
+        out.write("result=SKIPPED " + skip_reason() + "\n")
         return out.getvalue()
     out.write("schema=" + str(report.get("schema", "")) + "\n")
     out.write("statements_parsed=" + str(report.get("statements", 0)) + "\n")
