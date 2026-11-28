@@ -1,0 +1,18 @@
+postgres_driver=psycopg3 dsn=host=<redacted> port=<redacted> user=<redacted> dbname=postgres
+available=True
+schema=wc_verify_3fabe104e1
+statements_parsed=22
+ddl_executes ok=True
+columns_ok=True count=17
+indexes_ok=True count=7
+check=match_status outside the five allowed values is rejected ok=True expected_state=23514 actual_state=23514
+check=confirmed without crm_contact_id is rejected ok=True expected_state=23514 actual_state=23514
+check=unionid whose length is not 28 is rejected ok=True expected_state=23514 actual_state=23514
+check=crm_contact_id pointing at no CRM row is rejected ok=True expected_state=23503 actual_state=23503
+check=a second live row for the same external_userid is rejected ok=True expected_state=23505 actual_state=23505
+check=the trigger moves updated_at on UPDATE ok=True expected_state=moved actual_state=moved
+accepted=suggested without crm_contact_id ok=True
+accepted=re-add after soft delete ok=True
+accepted=confirmed with a real crm_contact_id ok=True
+confirmed_without_crm=0
+result=PASS

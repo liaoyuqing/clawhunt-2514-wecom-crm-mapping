@@ -1,0 +1,4 @@
+# The design deliverable itself needs nothing but the standard library.
+# These two are only required to re-run the acceptance evidence:
+psycopg[binary]==3.2.3   # talks to PostgreSQL 16 for the DDL assertions
+pytest==9.2.0            # runs tests/

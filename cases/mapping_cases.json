@@ -1,0 +1,642 @@
+{
+  "schema_version": "1.0",
+  "generated_for": "work order 2514 draft, all data fabricated",
+  "actions": [
+    "create_suggestion",
+    "auto_confirm",
+    "mark_conflict",
+    "keep_ignored",
+    "noop"
+  ],
+  "cases": [
+    {
+      "case_id": "C01",
+      "title": "unionid 精确命中，唯一候选",
+      "input": {
+        "ext_contact": {
+          "external_userid": "wmC01",
+          "unionid": "uuuuuuuuuuuuuuuuuuuuuuuu01",
+          "corp_name": null,
+          "remark": "沈亦舟 云启科技",
+          "follow_userids": [
+            "wenshu"
+          ],
+          "current_status": "unmatched",
+          "crm_contact_id": null
+        },
+        "crm_contacts": [
+          {
+            "contact_id": "crm-01",
+            "name": "沈亦舟",
+            "phone": "13800000001",
+            "unionid": "uuuuuuuuuuuuuuuuuuuuuuuu01",
+            "corp_name": "云启科技有限公司"
+          },
+          {
+            "contact_id": "crm-02",
+            "name": "李玮",
+            "phone": "13800000002",
+            "corp_name": "海临文化"
+          }
+        ]
+      },
+      "expected_status": "confirmed",
+      "expected_action": "auto_confirm",
+      "rationale": "unionid 与会员小程序绑定的一致，是唯一允许自动合并的路径；L2 未参与计算，短路生效",
+      "expected_rule": "L1_UNIONID",
+      "expected_crm_contact_id": "crm-01"
+    },
+    {
+      "case_id": "C02",
+      "title": "unionid 命中但员工从未确认过，仍自动确认",
+      "input": {
+        "ext_contact": {
+          "external_userid": "wmC02",
+          "unionid": "uuuuuuuuuuuuuuuuuuuuuuuu02",
+          "corp_name": null,
+          "remark": null,
+          "follow_userids": [
+            "wenshu"
+          ],
+          "current_status": "unmatched",
+          "crm_contact_id": null
+        },
+        "crm_contacts": [
+          {
+            "contact_id": "crm-03",
+            "name": "周予安",
+            "unionid": "uuuuuuuuuuuuuuuuuuuuuuuu02",
+            "corp_name": "云启科技"
+          }
+        ]
+      },
+      "expected_status": "confirmed",
+      "expected_action": "auto_confirm",
+      "rationale": "unmatched 直接进 confirmed 的唯一合法情形：本次判定确实来自 L1 unionid，状态机放行",
+      "expected_rule": "L1_UNIONID",
+      "expected_crm_contact_id": "crm-03"
+    },
+    {
+      "case_id": "C03",
+      "title": "员工确认 L2 建议后落库",
+      "input": {
+        "ext_contact": {
+          "external_userid": "wmC03",
+          "unionid": null,
+          "corp_name": null,
+          "remark": "顾清和 13700000003",
+          "follow_userids": [
+            "wenshu"
+          ],
+          "current_status": "suggested",
+          "crm_contact_id": null,
+          "employee_confirmed_as": "crm-04"
+        },
+        "crm_contacts": [
+          {
+            "contact_id": "crm-04",
+            "name": "顾清和",
+            "phone": "13700000003",
+            "corp_name": "行知咨询"
+          }
+        ]
+      },
+      "expected_status": "confirmed",
+      "expected_action": "auto_confirm",
+      "rationale": "手机号只生成建议；本条的 confirmed 来自 employee_confirmed_as（人工确认），不是规则直接合并",
+      "expected_rule": "L2_PHONE",
+      "expected_crm_contact_id": "crm-04"
+    },
+    {
+      "case_id": "C04",
+      "title": "已确认行收到重复的添加回调",
+      "input": {
+        "ext_contact": {
+          "external_userid": "wmC04",
+          "unionid": "uuuuuuuuuuuuuuuuuuuuuuuu04",
+          "corp_name": null,
+          "remark": null,
+          "follow_userids": [
+            "wenshu"
+          ],
+          "current_status": "confirmed",
+          "crm_contact_id": "crm-05"
+        },
+        "crm_contacts": [
+          {
+            "contact_id": "crm-05",
+            "name": "苏晚棠",
+            "unionid": "uuuuuuuuuuuuuuuuuuuuuuuu04",
+            "corp_name": "衡远实业"
+          }
+        ]
+      },
+      "expected_status": "confirmed",
+      "expected_action": "auto_confirm",
+      "rationale": "幂等重放：回调重复到达不会产生第二行、不会改变指向",
+      "expected_rule": "L1_UNIONID",
+      "expected_crm_contact_id": "crm-05"
+    },
+    {
+      "case_id": "C05",
+      "title": "冲突中员工二选一后确认",
+      "input": {
+        "ext_contact": {
+          "external_userid": "wmC05",
+          "unionid": null,
+          "corp_name": null,
+          "remark": "梁书禾 13900000005",
+          "follow_userids": [
+            "wenshu"
+          ],
+          "current_status": "conflict",
+          "crm_contact_id": null,
+          "employee_confirmed_as": "crm-07"
+        },
+        "crm_contacts": [
+          {
+            "contact_id": "crm-06",
+            "name": "梁书禾",
+            "phone": "13900000005",
+            "corp_name": "衡远实业"
+          },
+          {
+            "contact_id": "crm-07",
+            "name": "梁书禾",
+            "phone": "13900000005",
+            "corp_name": "衡远实业"
+          }
+        ]
+      },
+      "expected_status": "confirmed",
+      "expected_action": "auto_confirm",
+      "rationale": "手机号命中两条候选 → conflict；员工二选一后才落 confirmed，系统不自选",
+      "expected_rule": "L2_PHONE",
+      "expected_crm_contact_id": "crm-07"
+    },
+    {
+      "case_id": "C06",
+      "title": "备注手机号与 CRM 一致，唯一候选",
+      "input": {
+        "ext_contact": {
+          "external_userid": "wmC06",
+          "unionid": null,
+          "corp_name": null,
+          "remark": "沈亦舟 云启科技 13800000011",
+          "follow_userids": [
+            "wenshu"
+          ],
+          "current_status": "unmatched",
+          "crm_contact_id": null
+        },
+        "crm_contacts": [
+          {
+            "contact_id": "crm-11",
+            "name": "沈亦舟",
+            "phone": "13800000011",
+            "corp_name": "云启科技"
+          }
+        ]
+      },
+      "expected_status": "suggested",
+      "expected_action": "create_suggestion",
+      "rationale": "手机号只是员工手打线索，可能共用号，只出建议",
+      "expected_rule": "L2_PHONE",
+      "expected_crm_contact_id": "crm-11"
+    },
+    {
+      "case_id": "C07",
+      "title": "手机号在备注里带连字符分隔",
+      "input": {
+        "ext_contact": {
+          "external_userid": "wmC07",
+          "unionid": null,
+          "corp_name": null,
+          "remark": "138-0000-0012 李玮",
+          "follow_userids": [
+            "wenshu"
+          ],
+          "current_status": "unmatched",
+          "crm_contact_id": null
+        },
+        "crm_contacts": [
+          {
+            "contact_id": "crm-12",
+            "name": "李玮",
+            "phone": "13800000012",
+            "corp_name": "海临文化"
+          }
+        ]
+      },
+      "expected_status": "suggested",
+      "expected_action": "create_suggestion",
+      "rationale": "号码分隔符被归一化后仍能抽出 11 位号码，规则不因写法丢建议",
+      "expected_rule": "L2_PHONE",
+      "expected_crm_contact_id": "crm-12"
+    },
+    {
+      "case_id": "C08",
+      "title": "手机号命中但姓名不符",
+      "input": {
+        "ext_contact": {
+          "external_userid": "wmC08",
+          "unionid": null,
+          "corp_name": null,
+          "remark": "联系人 13600000013",
+          "follow_userids": [
+            "wenshu"
+          ],
+          "current_status": "unmatched",
+          "crm_contact_id": null
+        },
+        "crm_contacts": [
+          {
+            "contact_id": "crm-13",
+            "name": "another name",
+            "phone": "13600000013",
+            "corp_name": "衡远实业"
+          }
+        ]
+      },
+      "expected_status": "suggested",
+      "expected_action": "create_suggestion",
+      "rationale": "手机号是雇员手写，姓名不符不影响出建议，但绝不自动合并；由员工判断是否同一人",
+      "expected_rule": "L2_PHONE",
+      "expected_crm_contact_id": "crm-13"
+    },
+    {
+      "case_id": "C09",
+      "title": "手机号命中，且 L3 也会命中同一人",
+      "input": {
+        "ext_contact": {
+          "external_userid": "wmC09",
+          "unionid": null,
+          "corp_name": "云启科技有限公司",
+          "remark": "周予安 云启科技 13700000014",
+          "follow_userids": [
+            "wenshu"
+          ],
+          "current_status": "unmatched",
+          "crm_contact_id": null
+        },
+        "crm_contacts": [
+          {
+            "contact_id": "crm-14",
+            "name": "周予安",
+            "phone": "13700000014",
+            "corp_name": "云启科技"
+          }
+        ]
+      },
+      "expected_status": "suggested",
+      "expected_action": "create_suggestion",
+      "rationale": "L2 先命中即短路，不再计算 L3；规则来源记录为 L2，便于回溯是哪条规则给出的建议",
+      "expected_rule": "L2_PHONE",
+      "expected_crm_contact_id": "crm-14"
+    },
+    {
+      "case_id": "C10",
+      "title": "无手机号，企业名与姓名相似度达阈值",
+      "input": {
+        "ext_contact": {
+          "external_userid": "wmC10",
+          "unionid": null,
+          "corp_name": "云启科技有限公司",
+          "remark": "沈亦舟 云启科技",
+          "follow_userids": [
+            "wenshu"
+          ],
+          "current_status": "unmatched",
+          "crm_contact_id": null
+        },
+        "crm_contacts": [
+          {
+            "contact_id": "crm-15",
+            "name": "沈亦舟",
+            "corp_name": "云启科技有限公司"
+          }
+        ]
+      },
+      "expected_status": "suggested",
+      "expected_action": "create_suggestion",
+      "rationale": "企业名剥掉有限公司后缀后完全一致、姓名一致，综合分 1.0 远超 0.72，仍只出建议",
+      "expected_rule": "L3_NAME_CORP",
+      "expected_crm_contact_id": "crm-15"
+    },
+    {
+      "case_id": "C11",
+      "title": "企业名带后缀差异仍命中",
+      "input": {
+        "ext_contact": {
+          "external_userid": "wmC11",
+          "unionid": null,
+          "corp_name": "海临文化传播有限公司",
+          "remark": "李玮",
+          "follow_userids": [
+            "wenshu"
+          ],
+          "current_status": "unmatched",
+          "crm_contact_id": null
+        },
+        "crm_contacts": [
+          {
+            "contact_id": "crm-16",
+            "name": "李玮",
+            "corp_name": "海临文化传播"
+          }
+        ]
+      },
+      "expected_status": "suggested",
+      "expected_action": "create_suggestion",
+      "rationale": "后缀剥离让同一企业的两种写法收敛，避免因写法差异漏建议",
+      "expected_rule": "L3_NAME_CORP",
+      "expected_crm_contact_id": "crm-16"
+    },
+    {
+      "case_id": "C12",
+      "title": "企业名太泛，姓名相似但企业不同",
+      "input": {
+        "ext_contact": {
+          "external_userid": "wmC12",
+          "unionid": null,
+          "corp_name": "衡远实业集团",
+          "remark": "苏晚棠",
+          "follow_userids": [
+            "wenshu"
+          ],
+          "current_status": "unmatched",
+          "crm_contact_id": null
+        },
+        "crm_contacts": [
+          {
+            "contact_id": "crm-17",
+            "name": "苏晚棠",
+            "corp_name": "衡远实业（苏州）"
+          },
+          {
+            "contact_id": "crm-18",
+            "name": "苏晚堂",
+            "corp_name": "青梧供应链"
+          }
+        ]
+      },
+      "expected_status": "suggested",
+      "expected_action": "create_suggestion",
+      "rationale": "只有企业名高度一致的 crm-17 过线；近似名 crm-18 企业不同，综合分不足 0.72，不构成冲突",
+      "expected_rule": "L3_NAME_CORP",
+      "expected_crm_contact_id": "crm-17"
+    },
+    {
+      "case_id": "C13",
+      "title": "备注里的企业线索补位",
+      "input": {
+        "ext_contact": {
+          "external_userid": "wmC13",
+          "unionid": null,
+          "corp_name": null,
+          "remark": "顾清和 行知咨询 13700000015",
+          "follow_userids": [
+            "wenshu"
+          ],
+          "current_status": "unmatched",
+          "crm_contact_id": null
+        },
+        "crm_contacts": [
+          {
+            "contact_id": "crm-19",
+            "name": "顾清和",
+            "corp_name": "行知咨询管理"
+          },
+          {
+            "contact_id": "crm-20",
+            "name": "秦越",
+            "corp_name": "知微设计"
+          }
+        ]
+      },
+      "expected_status": "suggested",
+      "expected_action": "create_suggestion",
+      "rationale": "ext.corp_name 为空时用备注里的企业 token 补位；补的是企业线索，不是置信度",
+      "expected_rule": "L3_NAME_CORP",
+      "expected_crm_contact_id": "crm-19"
+    },
+    {
+      "case_id": "C14",
+      "title": "unionid 在 CRM 侧重复，无法判定指向",
+      "input": {
+        "ext_contact": {
+          "external_userid": "wmC14",
+          "unionid": "uuuuuuuuuuuuuuuuuuuuuuuu14",
+          "corp_name": null,
+          "remark": null,
+          "follow_userids": [
+            "wenshu"
+          ],
+          "current_status": "unmatched",
+          "crm_contact_id": null
+        },
+        "crm_contacts": [
+          {
+            "contact_id": "crm-21",
+            "name": "沈亦舟",
+            "unionid": "uuuuuuuuuuuuuuuuuuuuuuuu14",
+            "corp_name": "云启科技"
+          },
+          {
+            "contact_id": "crm-22",
+            "name": "沈亦舟",
+            "unionid": "uuuuuuuuuuuuuuuuuuuuuuuu14",
+            "corp_name": "云启科技"
+          }
+        ]
+      },
+      "expected_status": "conflict",
+      "expected_action": "mark_conflict",
+      "rationale": "最强信号本身出现重复，说明 CRM 侧数据脏了；系统不猜，交人工二选一",
+      "expected_rule": "L1_UNIONID"
+    },
+    {
+      "case_id": "C15",
+      "title": "手机号命中两条候选人",
+      "input": {
+        "ext_contact": {
+          "external_userid": "wmC15",
+          "unionid": null,
+          "corp_name": null,
+          "remark": "13700000016 李玮",
+          "follow_userids": [
+            "wenshu"
+          ],
+          "current_status": "unmatched",
+          "crm_contact_id": null
+        },
+        "crm_contacts": [
+          {
+            "contact_id": "crm-23",
+            "name": "李玮",
+            "phone": "13700000016",
+            "corp_name": "海临文化"
+          },
+          {
+            "contact_id": "crm-24",
+            "name": "李伟",
+            "phone": "13700000016",
+            "corp_name": "青梧供应链"
+          }
+        ]
+      },
+      "expected_status": "conflict",
+      "expected_action": "mark_conflict",
+      "rationale": "同一号码对应两条 CRM 联系人（家庭共用号/助理代接），必须人工区分",
+      "expected_rule": "L2_PHONE"
+    },
+    {
+      "case_id": "C16",
+      "title": "已确认行又出现第二个候选",
+      "input": {
+        "ext_contact": {
+          "external_userid": "wmC16",
+          "unionid": null,
+          "corp_name": null,
+          "remark": "周予安 13700000017",
+          "follow_userids": [
+            "wenshu"
+          ],
+          "current_status": "confirmed",
+          "crm_contact_id": "crm-25"
+        },
+        "crm_contacts": [
+          {
+            "contact_id": "crm-25",
+            "name": "周予安",
+            "phone": "13700000017",
+            "corp_name": "云启科技"
+          },
+          {
+            "contact_id": "crm-26",
+            "name": "周予安",
+            "phone": "13700000017",
+            "corp_name": "知微设计"
+          }
+        ]
+      },
+      "expected_status": "conflict",
+      "expected_action": "mark_conflict",
+      "rationale": "已确认不等于锁死：编辑回调带来新候选时降级为 conflict，但不自行解绑也不自行改指向",
+      "expected_rule": "L2_PHONE"
+    },
+    {
+      "case_id": "C17",
+      "title": "三级都不命中",
+      "input": {
+        "ext_contact": {
+          "external_userid": "wmC17",
+          "unionid": null,
+          "corp_name": "青梧供应链",
+          "remark": "陌生人 无号码",
+          "follow_userids": [
+            "wenshu"
+          ],
+          "current_status": "unmatched",
+          "crm_contact_id": null
+        },
+        "crm_contacts": [
+          {
+            "contact_id": "crm-27",
+            "name": "沈亦舟",
+            "phone": "13800000018",
+            "corp_name": "云启科技"
+          }
+        ]
+      },
+      "expected_status": "unmatched",
+      "expected_action": "noop",
+      "rationale": "无 unionid、无号码、企业名与 CRM 有记录的都对不上，进待人工认领列表"
+    },
+    {
+      "case_id": "C18",
+      "title": "命中候选已被软删除",
+      "input": {
+        "ext_contact": {
+          "external_userid": "wmC18",
+          "unionid": null,
+          "corp_name": null,
+          "remark": "沈亦舟 13800000019",
+          "follow_userids": [
+            "wenshu"
+          ],
+          "current_status": "unmatched",
+          "crm_contact_id": null
+        },
+        "crm_contacts": [
+          {
+            "contact_id": "crm-28",
+            "name": "沈亦舟",
+            "phone": "13800000019",
+            "corp_name": "云启科技",
+            "deleted": true
+          }
+        ]
+      },
+      "expected_status": "unmatched",
+      "expected_action": "noop",
+      "rationale": "CRM 侧软删除的联系人不参与匹配，避免建议指向已离职/已清理的资料"
+    },
+    {
+      "case_id": "C19",
+      "title": "员工已拒绝，匹配再次命中仍维持忽略",
+      "input": {
+        "ext_contact": {
+          "external_userid": "wmC19",
+          "unionid": null,
+          "corp_name": null,
+          "remark": "沈亦舟 13800000020",
+          "follow_userids": [
+            "wenshu"
+          ],
+          "current_status": "ignored",
+          "crm_contact_id": null
+        },
+        "crm_contacts": [
+          {
+            "contact_id": "crm-29",
+            "name": "沈亦舟",
+            "phone": "13800000020",
+            "corp_name": "云启科技"
+          }
+        ]
+      },
+      "expected_status": "ignored",
+      "expected_action": "keep_ignored",
+      "rationale": "人工拒绝是终态优先：规则仍会命中，但结果被 ignored 抑制，不重复打扰员工",
+      "expected_rule": "L2_PHONE"
+    },
+    {
+      "case_id": "C20",
+      "title": "客户被删除后收到删除回调",
+      "input": {
+        "ext_contact": {
+          "external_userid": "wmC20",
+          "unionid": null,
+          "corp_name": null,
+          "remark": null,
+          "follow_userids": [
+            "wenshu"
+          ],
+          "current_status": "ignored",
+          "crm_contact_id": "crm-30"
+        },
+        "crm_contacts": [
+          {
+            "contact_id": "crm-30",
+            "name": "苏晚棠",
+            "corp_name": "衡远实业"
+          }
+        ]
+      },
+      "expected_status": "ignored",
+      "expected_action": "keep_ignored",
+      "rationale": "删除回调只软删、保留 crm_contact_id 历史、不删 CRM 跟进记录；重复到达不再变化"
+    }
+  ]
+}
